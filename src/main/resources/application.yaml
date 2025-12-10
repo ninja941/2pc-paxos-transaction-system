@@ -1,0 +1,111 @@
+spring:
+  application:
+    name: paxos
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/paxos_node_${NODE_ID:9091}?createDatabaseIfNotExist=true
+    username: springstudent
+    password: springstudent
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 64
+      minimum-idle: 16
+      auto-commit: false
+      connection-timeout: 300
+      validation-timeout: 300
+      leak-detection-threshold: 0
+      data-source-properties:
+        cachePrepStmts: true
+        prepStmtCacheSize: 500
+        prepStmtCacheSqlLimit: 2048
+        useServerPrepStmts: true
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+        cache.use_second_level_cache: false
+        cache.use_query_cache: false
+        jdbc.batch_size: 64
+        order_inserts: true
+        order_updates: true
+        jdbc.batch_versioned_data: true
+        connection.autocommit: false
+    open-in-view: false
+
+server:
+  port: ${SERVER_PORT:8081}
+
+grpc:
+  server:
+    port: ${GRPC_PORT:9091}
+  client:
+    # Cluster C1
+    peer1: { address: static://localhost:9091, negotiationType: plaintext }
+    peer2: { address: static://localhost:9092, negotiationType: plaintext }
+    peer3: { address: static://localhost:9093, negotiationType: plaintext }
+    # Cluster C2
+    peer4: { address: static://localhost:9094, negotiationType: plaintext }
+    peer5: { address: static://localhost:9095, negotiationType: plaintext }
+    peer6: { address: static://localhost:9096, negotiationType: plaintext }
+    # Cluster C3
+    peer7: { address: static://localhost:9097, negotiationType: plaintext }
+    peer8: { address: static://localhost:9098, negotiationType: plaintext }
+    peer9: { address: static://localhost:9099, negotiationType: plaintext }
+
+paxos:
+  self: localhost:${GRPC_PORT:9091}
+  nodes: localhost:9091,localhost:9092,localhost:9093,localhost:9094,localhost:9095,localhost:9096,localhost:9097,localhost:9098,localhost:9099
+  initialAccounts: 1-9000
+  prepareThrottleMillis: 600
+  benchmark:
+    reset-balance: 100
+  accept:
+    rpcTimeoutMillis: 1000
+    maxAttempts: 4
+    baseBackoffMillis: 150
+    jitterMillis: 150
+  commit:
+    fanoutRetries: 0
+  heartbeat:
+    scheduler:
+      enabled: true
+    ms: 400
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: scheduledtasks
+
+---
+spring:
+  config:
+    activate:
+      on-profile: client
+  application:
+    name: paxos-client
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.transaction.jta.JtaAutoConfiguration
+      - net.devh.boot.grpc.server.autoconfigure.GrpcServerAutoConfiguration
+      - net.devh.boot.grpc.server.autoconfigure.GrpcServerFactoryAutoConfiguration
+server:
+  port: 8090
+
+grpc:
+  server:
+    port: -1
+
+paxos:
+  nodes: http://localhost:8081,http://localhost:8082,http://localhost:8083,http://localhost:8084,http://localhost:8085,http://localhost:8086,http://localhost:8087,http://localhost:8088,http://localhost:8089
+  client:
+    clusterSize: 7

@@ -252,7 +252,7 @@ public class CSVScenarioClientRunner {
                             boolean noQuorum = lower.contains("no_quorum");
                             boolean lockBusy = lower.contains("lock_busy");
                             if (isSkip || noQuorum) {
-                                log.info("[{}] TX {} returned {} in this set; will be retried later by the client.", new Object[]{"csv-client", op.raw, noQuorum ? "NO_QUORUM" : "SKIP"});
+                                log.info("[{}] TX {} returned {}.;", new Object[]{"csv-client", op.raw, noQuorum ? "NO_QUORUM" : "SKIP"});
                                 this.pendingSkips.add(new TransferOp(op.from, op.to, op.amount));
                                 this.enqueueRetry(op, clientId, clientTs, setGen);
                                 return;

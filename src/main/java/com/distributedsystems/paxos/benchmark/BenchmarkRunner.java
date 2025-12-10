@@ -15,6 +15,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
+import org.springframework.web.client.RestClientResponseException;
 
 @Component
 public class BenchmarkRunner {
@@ -89,24 +90,32 @@ public class BenchmarkRunner {
                     }
                     long ts = System.nanoTime();
                     boolean ok = false;
+                    boolean replied = false;
                     try {
                         if (isRead) {
                             var br = new com.distributedsystems.paxos.apiGateway.dto.BalanceRequest(String.valueOf(from), "bench", ts);
                             restTemplate.postForEntity("http://localhost:8090/api/client/balance", br, String.class);
+                            replied = true;
                             ok = true;
                         } else {
                             Tx dto = new Tx(from, to, rnd.nextInt(50) + 1);
                             restTemplate.postForEntity(clientUrl, dto, String.class);
+                            replied = true;
                             ok = true;
                         }
+                    } catch (RestClientResponseException e) {
+                        replied = true; // HTTP response received but not 2xx
+                        ok = false;
                     } catch (Exception e) {
                         ok = false;
                     }
                     long latency = (System.nanoTime() - ts) / 1_000_000;
-                    latencies.add(latency);
-                    totalOps.incrementAndGet();
-                    if (ok) success.incrementAndGet();
-                    perf.record(latency, ok);
+                    if (replied) {
+                        latencies.add(latency);
+                        totalOps.incrementAndGet();
+                        if (ok) success.incrementAndGet();
+                        perf.record(latency, ok);
+                    }
                 }));
             }
         }

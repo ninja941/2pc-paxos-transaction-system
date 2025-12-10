@@ -13,49 +13,58 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @Component
 public class PerformanceTracker {
-    private final AtomicLong startMillis = new AtomicLong(0);
-    private final AtomicLong samples = new AtomicLong();
-    private final AtomicLong successSamples = new AtomicLong();
+    private final AtomicLong firstReplyMillis = new AtomicLong(0);
+    private final AtomicLong lastReplyMillis = new AtomicLong(0);
+    private final AtomicLong completedCount = new AtomicLong();
+    private final AtomicLong successCount = new AtomicLong();
     private final AtomicLong totalLatencyMillis = new AtomicLong();
     private final List<Long> latencySamples = Collections.synchronizedList(new ArrayList<>());
 
     public void reset() {
-        startMillis.set(0);
-        samples.set(0);
-        successSamples.set(0);
+        firstReplyMillis.set(0);
+        lastReplyMillis.set(0);
+        completedCount.set(0);
+        successCount.set(0);
         totalLatencyMillis.set(0);
-        latencySamples.clear();
+        synchronized (latencySamples) {
+            latencySamples.clear();
+        }
     }
 
     public void record(long latencyMillis, boolean success) {
+        if (latencyMillis < 0) {
+            // Ignore drops/timeouts that never received a reply.
+            return;
+        }
         long now = System.currentTimeMillis();
-        // Lazily initialize start time on first record
-        if (startMillis.get() == 0) {
-            startMillis.compareAndSet(0, now);
+        // Lazily initialize start time on first reply
+        if (firstReplyMillis.get() == 0) {
+            firstReplyMillis.compareAndSet(0, now);
         }
-        samples.incrementAndGet();
-        if (success) successSamples.incrementAndGet();
-        totalLatencyMillis.addAndGet(Math.max(0, latencyMillis));
-        if (latencyMillis >= 0) {
-            latencySamples.add(latencyMillis);
-        }
+        lastReplyMillis.set(now);
+        completedCount.incrementAndGet();
+        if (success) successCount.incrementAndGet();
+        long safeLatency = Math.max(0, latencyMillis);
+        totalLatencyMillis.addAndGet(safeLatency);
+        latencySamples.add(safeLatency);
     }
 
     public Snapshot snapshot() {
-        long now = System.currentTimeMillis();
-        long first = startMillis.get();
-        long elapsedMs = first == 0 ? 0 : Math.max(1, now - first);
-        long n = samples.get();
-        long ok = successSamples.get();
+        long first = firstReplyMillis.get();
+        long last = lastReplyMillis.get();
+        long n = completedCount.get();
+        long ok = successCount.get();
         long totalLat = totalLatencyMillis.get();
-        if (n == 0 || elapsedMs == 0) {
-            return new Snapshot(0, 0, 0d, 0d, 0, 0, 0, 0);
+        long fail = Math.max(0, n - ok);
+        if (n == 0 || first == 0 || last == 0) {
+            return new Snapshot(0, 0, 0, 0d, 0d, 0, 0, 0, 0, 0);
         }
-        double avgLatency = (double) totalLat / n;
-        double throughput = (n * 1000.0) / elapsedMs;
+        long windowMillis = Math.max(0, last - first);
+        double avgLatency = n == 0 ? 0d : (double) totalLat / n;
+        double throughput = windowMillis > 0 ? (n * 1000.0) / windowMillis : 0d;
         long p95 = percentile(latencySamples, 95);
         long p99 = percentile(latencySamples, 99);
-        return new Snapshot(n, ok, avgLatency, throughput, elapsedMs, first, p95, p99);
+        return new Snapshot(n, ok, fail, avgLatency, throughput, windowMillis, first, last, p95, p99);
     }
 
     private long percentile(List<Long> vals, int pct) {
@@ -71,12 +80,14 @@ public class PerformanceTracker {
         return copy.get(idx);
     }
 
-    public record Snapshot(long samples,
-                           long successSamples,
+    public record Snapshot(long completedCount,
+                           long successCount,
+                           long failedCount,
                            double avgLatencyMs,
                            double throughputPerSec,
                            long windowMillis,
                            long firstOpAtMillis,
+                           long lastOpAtMillis,
                            long p95LatencyMs,
                            long p99LatencyMs) { }
 }

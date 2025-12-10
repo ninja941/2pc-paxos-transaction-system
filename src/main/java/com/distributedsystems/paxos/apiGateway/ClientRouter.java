@@ -78,6 +78,9 @@ public class ClientRouter {
 
             if (broadcast) {
                 response = this.broadcastToShard(shardCandidates, req);
+                if (response == null) {
+                    timedOut = true; // broadcast yielded no replies
+                }
             } else if (leader != null) {
                 try {
                     response = this.trySendToNode(leader, req, LEADER_REQUEST_TIMEOUT);
@@ -95,7 +98,10 @@ public class ClientRouter {
             }
 
             long elapsed = System.currentTimeMillis() - start;
-            this.perf.record(elapsed, response != null && response.issuccess());
+            boolean hasReply = response != null && !timedOut;
+            if (hasReply) {
+                this.perf.record(elapsed, response.issuccess());
+            }
 
             if (response != null && response.issuccess()) {
                 return response;
@@ -103,13 +109,14 @@ public class ClientRouter {
 
             String message = response == null ? null : response.getMessage();
             String normalized = message == null ? "" : message.toLowerCase();
+            boolean unavailable = normalized.contains("unavailable");
             if (normalized.contains("insufficient")) {
                 return ClientTransactionResponse.fail(leader, "insufficient_funds");
             }
             boolean lockBusy = normalized.contains("lock_busy");
             boolean noQuorum = normalized.contains("no_quorum");
             boolean skip = normalized.contains("skip");
-            boolean noReply = !lockBusy && (timedOut || response == null || normalized.contains("timeout") || normalized.contains("no_response"));
+            boolean noReply = !lockBusy && (timedOut || response == null || normalized.contains("timeout") || normalized.contains("no_response") || unavailable);
             boolean notLeader = normalized.contains("not_leader") || normalized.contains("leader");
             if (lockBusy || skip) {
                 // Coordinator lock path: retry with backoff.
@@ -181,16 +188,19 @@ public class ClientRouter {
             long start = System.currentTimeMillis();
             BalanceResponse r = this.httpPostBalance(target, req);
             long elapsed = System.currentTimeMillis() - start;
-            this.perf.record(elapsed, r.isSuccess());
-            if (r.isSuccess()) {
+            boolean hasReply = r != null;
+            if (hasReply) {
+                this.perf.record(elapsed, r.isSuccess());
+            }
+            if (r != null && r.isSuccess()) {
                 return r;
             }
-            String msg = r.getMessage() == null ? "" : r.getMessage().toLowerCase();
+            String msg = r == null || r.getMessage() == null ? "" : r.getMessage().toLowerCase();
             boolean retryableLock = msg.contains("lock");
             if (retryableLock) {
                 ClientRouter.sleep(120L + 80L * (long)i);
             }
-            String hint = ClientRouter.normalize(r.getLeaderId());
+            String hint = r == null ? null : ClientRouter.normalize(r.getLeaderId());
             if (hint != null && !hint.isBlank() && !hint.equals(ClientRouter.normalize(target))) {
                 target = hint;
             } else {
@@ -509,26 +519,32 @@ public class ClientRouter {
 
     private ClientTransactionResponse broadcastToShard(List<String> shardMembers, ClientTransactionRequest req) {
         if (shardMembers == null || shardMembers.isEmpty()) {
-            return ClientTransactionResponse.fail(null, "broadcast: shard has no members");
+            return null;
         }
-        ClientTransactionResponse last = ClientTransactionResponse.fail(null, "broadcast: no replies");
+        ClientTransactionResponse last = null;
         ClientTransactionResponse success = null;
+        boolean sawReply = false;
         Set<String> unique = new LinkedHashSet<>(shardMembers);
         for (String node : unique) {
             try {
                 ClientTransactionResponse resp = this.trySendToNode(node, req, BROADCAST_REQUEST_TIMEOUT);
-                if (resp != null && resp.issuccess()) {
+                if (resp == null) {
+                    continue;
+                }
+                sawReply = true;
+                if (resp.issuccess()) {
                     success = resp;
-                } else if (resp != null) {
+                } else {
                     last = resp;
                 }
             }
             catch (Exception e) {
                 log.warn("broadcast to {} failed: {}", node, e.toString());
-                last = ClientTransactionResponse.fail(node, "broadcast send failed: " + e.getMessage());
             }
         }
-        return success != null ? success : last;
+        if (success != null) return success;
+        if (sawReply) return last;
+        return null;
     }
 
     private BalanceResponse httpPostBalance(String targetGrpc, BalanceRequest req) {
@@ -544,11 +560,8 @@ public class ClientRouter {
             return (BalanceResponse)this.mapper.readValue(resp.body(), BalanceResponse.class);
         }
         catch (Exception e) {
-            BalanceResponse r = new BalanceResponse();
-            r.setSuccess(false);
-            r.setLeaderId(targetGrpc);
-            r.setMessage("send failed: " + e.getMessage());
-            return r;
+            log.warn("balance request to {} failed: {}", targetGrpc, e.toString());
+            return null;
         }
     }
 

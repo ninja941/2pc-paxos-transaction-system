@@ -133,7 +133,7 @@ public class CSVScenarioClientRunner {
                         log.warn("[{}] SET {} had {} aborted/failed TXs.", new Object[]{"csv-client", setIdx, failed.size()});
                     }
                     if (!this.pendingSkips.isEmpty()) {
-                        log.warn("[{}] SET {} completed with {} pending SKIP txs (will retry if not stopped).", new Object[]{"csv-client", setIdx, this.pendingSkips.size()});
+                        log.warn("[{}] SET {} completed with {} pending SKIP txs", new Object[]{"csv-client", setIdx, this.pendingSkips.size()});
                     }
                 } else {
                     log.warn("[{}] No transactions in SET {} \u2192 continuing.", (Object)"csv-client", (Object)setIdx);
@@ -144,7 +144,7 @@ public class CSVScenarioClientRunner {
                 this.client.clearLiveOverride();
                 CSVScenarioClientRunner.sleepQuietly(250L);
                 log.info("[{}] === Completed SET {} ===", (Object)"csv-client", (Object)setIdx);
-                this.waitForEnter("SET " + fSetIdx + " completed.\nInspect DBs/logs now.\nPress ENTER to proceed to next set.");
+                this.waitForEnter("SET " + fSetIdx + " completed.\nENTER to proceed to next set.");
             }
             this.client.broadcastCsvClearOverride();
             String string = "CSV client scenario completed successfully.";
@@ -546,25 +546,24 @@ public class CSVScenarioClientRunner {
                 try {
                     ClientTransactionResponse r = this.client.submitWithRetry(op.from, op.to, op.amount, clientId, clientTs, 5);
                     if (r.issuccess()) {
-                        log.info("[{}] async-retry TX {} -> {} amt={} succeeded (attempt {})", new Object[]{"csv-client", op.from, op.to, op.amount, attempt});
+                        log.info("[{}] retry TX {} -> {} amt={} succeeded (attempt {})", new Object[]{"csv-client", op.from, op.to, op.amount, attempt});
                         this.pendingSkips.removeIf(t -> t.getFrom().equals(op.from) && t.getTo().equals(op.to) && t.getAmount() == op.amount);
                         return;
                     }
                     String msg = r.getMessage() == null ? "" : r.getMessage().toLowerCase();
                     boolean retryable = msg.contains("skip") || msg.contains("no_quorum");
                     if (!retryable) {
-                        log.warn("[{}] async-retry TX {} aborted msg={}", new Object[]{"csv-client", op.raw, r.getMessage()});
+                        log.warn("[{}] retry TX {} aborted msg={}", new Object[]{"csv-client", op.raw, r.getMessage()});
                         this.pendingSkips.removeIf(t -> t.getFrom().equals(op.from) && t.getTo().equals(op.to) && t.getAmount() == op.amount);
                         return;
                     }
                 } catch (Exception e) {
-                    log.warn("[{}] async-retry TX {} attempt {} failed: {}", new Object[]{"csv-client", op.raw, attempt, e.toString()});
+                    log.warn("[{}] retry TX {} attempt {} failed: {}", new Object[]{"csv-client", op.raw, attempt, e.toString()});
                 }
                 CSVScenarioClientRunner.sleepQuietly(Math.min(backoff, 5000L));
                 backoff = Math.min(backoff * 2, 10000L);
                 ++attempt;
             }
-            log.warn("[{}] async-retry TX {} stopped due to user stop request", (Object)"csv-client", (Object)op.raw);
         });
     }
 

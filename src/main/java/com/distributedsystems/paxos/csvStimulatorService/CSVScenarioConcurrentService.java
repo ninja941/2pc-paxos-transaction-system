@@ -126,7 +126,7 @@ public class CSVScenarioConcurrentService {
                     client.broadcastPauseExcept(Set.of());
                     sleepQuietly(250);
                     log.info("[{}] === Completed SET {} ===", self, setIdx);
-                    waitForEnter("SET " + fSetIdx + " completed.\nInspect DBs/logs now.\nPress ENTER to proceed to next set.");
+                    waitForEnter("SET " + fSetIdx + " completed.\nPress ENTER to proceed to next set.");
                 } finally {
                 }
             }

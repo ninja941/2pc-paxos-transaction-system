@@ -241,7 +241,7 @@ public class AcceptPhaseServiceImpl {
         this.lockManager.sweepLocks(shard, this.ns.getLastExecutedSeq());
         boolean locked = this.lockManager.tryLock(shard, seq, accounts = this.accountsFor(e));
         if (!locked) {
-            log.debug("[{}] ACCEPT NACK: lock busy on shard={} accounts={} seq={} from={}", new Object[]{this.ns.getSelfNodeId(), shard, accounts, seq, fromNode});
+            log.debug("[{}] ACCEPT : lock busy on shard={} accounts={} seq={} from={}", new Object[]{this.ns.getSelfNodeId(), shard, accounts, seq, fromNode});
         } else {
             log.debug("[{}] ACCEPT lock acquired shard={} accounts={} seq={} from={}", new Object[]{this.ns.getSelfNodeId(), shard, accounts, seq, fromNode});
         }

@@ -44,15 +44,12 @@ grpc:
   server:
     port: ${GRPC_PORT:9091}
   client:
-    # Cluster C1
     peer1: { address: static://localhost:9091, negotiationType: plaintext }
     peer2: { address: static://localhost:9092, negotiationType: plaintext }
     peer3: { address: static://localhost:9093, negotiationType: plaintext }
-    # Cluster C2
     peer4: { address: static://localhost:9094, negotiationType: plaintext }
     peer5: { address: static://localhost:9095, negotiationType: plaintext }
     peer6: { address: static://localhost:9096, negotiationType: plaintext }
-    # Cluster C3
     peer7: { address: static://localhost:9097, negotiationType: plaintext }
     peer8: { address: static://localhost:9098, negotiationType: plaintext }
     peer9: { address: static://localhost:9099, negotiationType: plaintext }

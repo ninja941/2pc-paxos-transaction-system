@@ -205,6 +205,15 @@ public class NodeState {
         this.liveNodes = live;
         this.csvLiveOverrideActive = true;
 
+        // If the removed node was the current leader, force a new election by clearing leaderId
+        // so the shard will issue a NEW-VIEW. This keeps view-change history accurate when
+        // failures are injected via CSV commands.
+        if (Objects.equals(norm, this.leaderId)) {
+            clearLeader();
+            // Force followers to trigger election immediately.
+            forceElectionTimerExpire();
+        }
+
         if (norm.equals(selfNodeId)) {
             csvForceFail.set(true);
             markCsvFailedForSet();
@@ -512,7 +521,7 @@ public class NodeState {
 
     public boolean shouldSendTo(String peer) { return isNodeLive(peer); }
 
-    public void setLeaderId(String id) { this.leaderId = id; }
+    public synchronized void setLeaderId(String id) { this.leaderId = id; }
     public String getLeaderId() { return leaderId; }
     public void clearLeader() { this.leaderId = null; }
     public boolean isLeader() { return selfNodeId != null && selfNodeId.equals(leaderId); }
@@ -546,6 +555,7 @@ public class NodeState {
     public void updateHighestBallot(long b) { this.highestBallotSeen = Math.max(highestBallotSeen, b); }
 
     public void resetLeaderTraffic() { this.lastLeaderTrafficTs = System.currentTimeMillis(); }
+    public void forceElectionTimerExpire() { this.lastLeaderTrafficTs = 0L; }
 
     public boolean isFollowerTimerExpired(long timeoutMs) {
         long now = System.currentTimeMillis();

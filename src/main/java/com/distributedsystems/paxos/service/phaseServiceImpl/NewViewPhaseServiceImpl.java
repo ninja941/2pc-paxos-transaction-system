@@ -34,6 +34,9 @@ public class NewViewPhaseServiceImpl {
                 : req.getMergedLog().getEntriesList();
         nodeState.recordNewView(req.getFrom().getId(), req.getBallot().getNumber(), incomingEntries);
 
+        log.info("[{}] NEW-VIEW initiated from {} ballot={} entries={}", 
+                nodeState.getSelfNodeId(), req.getFrom().getId(), req.getBallot().getNumber(), incomingEntries.size());
+
         if (!nodeState.isSelfLive() || nodeState.isForceFailedForSet()) {
             return NewViewReply.newBuilder()
                     .setFrom(NodeId.newBuilder().setId(nodeState.getSelfNodeId()))

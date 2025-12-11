@@ -124,6 +124,9 @@ public class ClientController {
             if ("participant_prepare_failed".equals(reason) || "participant_prepare_timeout".equals(reason)) {
                 return ClientTransactionResponse.fail(this.ns.getLeaderId(), msg);
             }
+            if ("participant_cluster_record_locked".equals(reason)) {
+                return ClientTransactionResponse.fail(this.ns.getLeaderId(), "participant_cluster_record_locked");
+            }
             return ClientTransactionResponse.fail(this.ns.getLeaderId(), msg);
         }
         ShardResolver.Shard senderShard = this.shardResolver.shardForAccount(req.getFrom());
@@ -156,6 +159,9 @@ public class ClientController {
             String msg = reason == null || reason.isBlank() ? "proposal_failed" : reason;
             if ("participant_prepare_failed".equals(reason) || "participant_prepare_timeout".equals(reason)) {
                 return ClientTransactionResponse.fail((String)this.ns.getSelfNodeId(), msg);
+            }
+            if ("participant_cluster_record_locked".equals(reason)) {
+                return ClientTransactionResponse.fail((String)this.ns.getSelfNodeId(), "participant_cluster_record_locked");
             }
             return ClientTransactionResponse.fail((String)this.ns.getSelfNodeId(), msg);
         }

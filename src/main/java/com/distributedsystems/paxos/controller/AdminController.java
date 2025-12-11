@@ -90,6 +90,11 @@ public class AdminController {
     public ResponseEntity<Void> csvAdd(@RequestBody String node) {
         this.ns.addLiveNodeOverride(node);
         this.leaderElection.handleMembershipChanged(this.ns.getLiveNodes());
+        try {
+            this.catchup.pollOnce();
+        } catch (Exception e) {
+            log.warn("[{}] CSV add catch-up failed: {}", this.ns.getSelfNodeId(), e.toString());
+        }
         return ResponseEntity.ok().build();
     }
 

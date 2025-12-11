@@ -151,6 +151,7 @@ public class TwoPhaseCommitImpl {
             long participantStart = System.currentTimeMillis();
             boolean participantOk = this.participant2pcServiceOnRemotePrepare(participantLeader, clientId, clientTsMillis, from, to, amount, participantShard);
             boolean participantTimedOut = System.currentTimeMillis() - participantStart > this.participantPrepareTimeoutMillis;
+            String participantFailure = this.participant2pcService.getLastFailureReason();
             if (!participantOk || participantTimedOut) {
                 Paxos.AcceptEntry abortEntry = Paxos.AcceptEntry.newBuilder(coordPrepare).setPhase(Paxos.TxPhase.PHASE_ABORT).build();
                 this.acceptLocalAndPeers(coordPeers, abortEntry);
@@ -158,7 +159,13 @@ public class TwoPhaseCommitImpl {
                 this.fanoutCommitToPeers(coordPeers, Paxos.CommitRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setEntry(abortEntry).build());
                 this.participant2pcServiceOnRemoteOutcome(participantLeader, clientId, clientTsMillis, from, to, amount, participantShard, Paxos.TxPhase.PHASE_ABORT);
                 log.warn("[{}] 2PC participant PREPARE failed; aborted locally shard={} seq={}", new Object[]{this.nodeState.getSelfNodeId(), this.shardResolver.shardName(coordinatorShard), coordSeq});
-                this.lastAbortReason = participantTimedOut ? "participant_prepare_timeout" : "participant_prepare_failed";
+                if (participantTimedOut) {
+                    this.lastAbortReason = "participant_prepare_timeout";
+                } else if (participantFailure != null && !participantFailure.isBlank()) {
+                    this.lastAbortReason = participantFailure;
+                } else {
+                    this.lastAbortReason = "participant_prepare_failed";
+                }
                 return false;
             }
             Paxos.AcceptEntry coordCommit = Paxos.AcceptEntry.newBuilder(coordPrepare).setPhase(Paxos.TxPhase.PHASE_COMMIT).build();
@@ -218,8 +225,15 @@ public class TwoPhaseCommitImpl {
                 }
                 try {
                     if (peer.equals(this.nodeState.getSelfNodeId())) {
-                        this.acceptPhaseService.onAccept(Paxos.AcceptRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setEntry(entry).build());
-                        ++acks;
+                        try {
+                            this.acceptPhaseService.onAccept(Paxos.AcceptRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setEntry(entry).build());
+                            ++acks;
+                        } catch (Exception selfEx) {
+                            String msg = selfEx.getMessage() == null ? "" : selfEx.getMessage().toLowerCase();
+                            if (msg.contains("duplicate entry")) {
+                                ++acks; // treat duplicate as idempotent ack
+                            }
+                        }
                     } else {
                         Paxos.AcceptedReply r = ((PaxosServiceGrpc.PaxosServiceBlockingStub)this.stub(peer).withDeadlineAfter(this.acceptRpcTimeoutMillis, TimeUnit.MILLISECONDS)).accept(Paxos.AcceptRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setEntry(entry).build());
                         if (r.getOk()) {

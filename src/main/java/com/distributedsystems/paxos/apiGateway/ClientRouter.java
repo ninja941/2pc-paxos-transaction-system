@@ -110,6 +110,7 @@ public class ClientRouter {
             String message = response == null ? null : response.getMessage();
             String normalized = message == null ? "" : message.toLowerCase();
             boolean unavailable = normalized.contains("unavailable");
+            boolean participantLocked = normalized.contains("participant_cluster_record_locked");
             if (normalized.contains("insufficient")) {
                 return ClientTransactionResponse.fail(leader, "insufficient_funds");
             }
@@ -118,6 +119,10 @@ public class ClientRouter {
             boolean skip = normalized.contains("skip");
             boolean noReply = !lockBusy && (timedOut || response == null || normalized.contains("timeout") || normalized.contains("no_response") || unavailable);
             boolean notLeader = normalized.contains("not_leader") || normalized.contains("leader");
+            if (participantLocked) {
+                log.warn("[client] participant cluster lock busy for {}; aborting", txLabel(req));
+                return ClientTransactionResponse.fail(leader, "participant_cluster_record_locked");
+            }
             if (lockBusy || skip) {
                 // Coordinator lock path: retry with backoff.
                 log.info("[client] attempt {} for {} received {} – retrying", attempt, txLabel(req), lockBusy ? "LOCK_BUSY" : "SKIP");
@@ -159,17 +164,18 @@ public class ClientRouter {
         if (lastResponse != null && "ABORT: no attempts made".equals(lastResponse.getMessage())) {
             lastResponse = ClientTransactionResponse.fail(leader, "timeout");
         }
+        String lastMsgLower = lastResponse != null && lastResponse.getMessage() != null ? lastResponse.getMessage().toLowerCase() : "";
         String finalMsg = "ABORT: retries exhausted";
         if (lastResponse != null && notBlank(lastResponse.getMessage())) {
-            finalMsg += " (" + lastResponse.getMessage() + ")";
+            finalMsg += " (" + (lastMsgLower.contains("duplicate") ? "participant_cluster_record_locked" : lastResponse.getMessage()) + ")";
         }
-        String lastMsgLower = lastResponse != null && lastResponse.getMessage() != null ? lastResponse.getMessage().toLowerCase() : "";
         if (lastMsgLower.contains("timeout") || lastMsgLower.contains("no_quorum") || lastMsgLower.contains("skip")) {
             log.info("[client] returning SKIP after {} attempts: {}", retries, lastResponse == null ? finalMsg : lastResponse.getMessage());
             return ClientTransactionResponse.skip(lastResponse == null ? leader : lastResponse.getLeaderId(), lastResponse == null ? finalMsg : lastResponse.getMessage());
         }
         log.warn("[client] transaction abort after {} attempts: {}", retries, finalMsg);
-        return ClientTransactionResponse.fail(lastResponse == null ? null : lastResponse.getLeaderId(), finalMsg);
+        return ClientTransactionResponse.fail(lastResponse == null ? null : lastResponse.getLeaderId(),
+                lastMsgLower.contains("duplicate") ? "participant_cluster_record_locked" : finalMsg);
     }
 
     public BalanceResponse balanceWithRetry(String accountId, int maxRetries) {

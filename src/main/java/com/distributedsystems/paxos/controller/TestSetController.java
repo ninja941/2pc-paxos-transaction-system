@@ -132,27 +132,7 @@ public class TestSetController {
 
         List<Map<String,Object>> history = nodeState.getNewViewHistory();
         if (history.isEmpty()) {
-            // Fallback: synthesize a view snapshot from committed blocks so the endpoint is never blank.
-            List<TransactionBlock> rows = new ArrayList<>(txRepo.findAll());
-            rows.sort(Comparator.comparingLong(TransactionBlock::getSequence));
-            List<Long> seqs = new ArrayList<>();
-            for (TransactionBlock r : rows) seqs.add(r.getSequence());
-            sb.append(String.format("Time: %s | Leader: %s | Ballot: %d | Entries: %d | SeqList: %s\n",
-                    new java.util.Date().toString(),
-                    nodeState.getLeaderId(),
-                    nodeState.getHighestBallotSeen(),
-                    rows.size(),
-                    seqs));
-            for (TransactionBlock r : rows) {
-                sb.append(String.format("  seq=%d  %s→%s  amt=%d  client=%s  ts=%d\n",
-                        r.getSequence(),
-                        Optional.ofNullable(r.getFromAccountId()).orElse(""),
-                        Optional.ofNullable(r.getToAccountId()).orElse(""),
-                        Optional.ofNullable(r.getAmountCents()).orElse(0L),
-                        Optional.ofNullable(r.getClientId()).orElse(""),
-                        Optional.ofNullable(r.getClientTsMillis()).orElse(0L)));
-            }
-            sb.append("\n");
+            sb.append("No view changes recorded.\n");
             return sb.toString();
         }
 
@@ -160,18 +140,20 @@ public class TestSetController {
             String ts = new java.util.Date((Long) v.get("ts")).toString();
             sb.append(String.format("Time: %s | Leader: %s | Ballot: %s | Entries: %s | SeqList: %s\n",
                     ts, v.get("leader"), v.get("ballot"), v.get("entries"), v.get("seqs")));
-
             @SuppressWarnings("unchecked")
-            var entries = (List<Paxos.AcceptEntry>) v.get("entryList");
-            if (entries != null) {
-                for (var e : entries) {
-                    var t = e.getRequest().getValue().getTransfer();
-                    sb.append(String.format("  seq=%d  %s→%s  amt=%d  client=%s  ts=%d\n",
-                            e.getSequence().getValue(),
-                            t.getFrom(), t.getTo(),
-                            t.getAmount(),
-                            e.getRequest().getClientId(),
-                            e.getRequest().getTimestamp()));
+            List<Paxos.AcceptEntry> entryList = (List<Paxos.AcceptEntry>) v.get("entryList");
+            if (entryList != null && !entryList.isEmpty()) {
+                for (Paxos.AcceptEntry e : entryList) {
+                    try {
+                        var tx = e.getRequest().getValue().getTransfer();
+                        sb.append(String.format("  seq=%d  %s→%s  amt=%d  client=%s  ts=%d\n",
+                                e.getSequence().getValue(),
+                                tx.getFrom(), tx.getTo(), tx.getAmount(),
+                                e.getRequest().getClientId(),
+                                e.getRequest().getTimestamp()));
+                    } catch (Exception ignored) {
+                        // If parsing fails, skip the detailed line.
+                    }
                 }
             }
             sb.append("\n");

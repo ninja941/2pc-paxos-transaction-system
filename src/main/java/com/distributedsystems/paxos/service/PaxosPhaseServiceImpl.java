@@ -8,6 +8,8 @@ import com.distributedsystems.paxos.proto.Paxos.HeartbeatReply;
 import com.distributedsystems.paxos.proto.Paxos.HeartbeatRequest;
 import com.distributedsystems.paxos.proto.Paxos.NewViewReply;
 import com.distributedsystems.paxos.proto.Paxos.NewViewRequest;
+import com.distributedsystems.paxos.proto.Paxos.AcceptLogRequest;
+import com.distributedsystems.paxos.proto.Paxos.AcceptLogReply;
 import com.distributedsystems.paxos.proto.Paxos.PrepareRequest;
 import com.distributedsystems.paxos.proto.Paxos.PromiseReply;
 import com.distributedsystems.paxos.proto.Paxos.SyncReply;
@@ -157,6 +159,27 @@ public class PaxosPhaseServiceImpl extends PaxosServiceGrpc.PaxosServiceImplBase
             responseObserver.onCompleted();
         } catch (Exception e) {
             log.error("[{}] sync() failed", nodeState.getSelfNodeId(), e);
+            responseObserver.onError(e);
+        }
+    }
+
+    @Override
+    public void getAcceptLog(AcceptLogRequest request, StreamObserver<AcceptLogReply> responseObserver) {
+        if (nodeState.isUnavailableForSet()) {
+            log.warn("[{}] Dropping getAcceptLog RPC while node is unavailable for set", nodeState.getSelfNodeId());
+            responseObserver.onNext(AcceptLogReply.getDefaultInstance());
+            responseObserver.onCompleted();
+            return;
+        }
+        try {
+            var entries = nodeState.getAcceptedLog();
+            AcceptLogReply reply = AcceptLogReply.newBuilder()
+                    .addAllEntries(entries)
+                    .build();
+            responseObserver.onNext(reply);
+            responseObserver.onCompleted();
+        } catch (Exception e) {
+            log.error("[{}] getAcceptLog() failed", nodeState.getSelfNodeId(), e);
             responseObserver.onError(e);
         }
     }

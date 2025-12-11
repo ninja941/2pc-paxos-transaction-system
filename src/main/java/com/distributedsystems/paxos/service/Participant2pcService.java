@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -36,6 +37,7 @@ public class Participant2pcService {
     private final com.distributedsystems.paxos.service.LockManager lockManager;
     private final Map<String, Long> txSeqByKey = new ConcurrentHashMap<>();
     private final Map<String, ManagedChannel> channelCache = new ConcurrentHashMap<>();
+    private final AtomicReference<String> lastFailureReason = new AtomicReference<>();
 
     public Participant2pcService(NodeState ns,
                                  AcceptPhaseServiceImpl acceptSvc,
@@ -86,6 +88,7 @@ public class Participant2pcService {
         long ballot = ns.getHighestBallotSeen();
         boolean locked = false;
         boolean success = false;
+        lastFailureReason.set(null);
         // Only lock on PREPARE; COMMIT/ABORT reuse existing lock/WAL.
         if (phase == TxPhase.PHASE_PREPARE) {
             try {
@@ -94,11 +97,13 @@ public class Participant2pcService {
                     locked = lockManager.tryLock(shardName, seq, Set.of(to));
                     if (!locked) {
                         log.warn("[{}] participant {} lock busy shard={} seq={} to={}", ns.getSelfNodeId(), phase, shardName, seq, to);
+                        lastFailureReason.set("participant_cluster_record_locked");
                         return false;
                     }
                 }
             } catch (Exception e) {
                 log.warn("[{}] participant {} lock exception shard={} seq={}: {}", ns.getSelfNodeId(), phase, shardName, seq, e.toString());
+                lastFailureReason.set("participant_prepare_failed");
                 return false;
             }
         }
@@ -130,6 +135,7 @@ public class Participant2pcService {
             }
             if (acks < majority) {
                 log.warn("[{}] participant {} quorum not reached (acks={}/{})", ns.getSelfNodeId(), phase, acks, peers.size());
+                lastFailureReason.set("participant_prepare_failed");
                 return false;
             }
 
@@ -152,6 +158,7 @@ public class Participant2pcService {
             return true;
         } catch (Exception e) {
             log.warn("[{}] participant {} failed seq={}: {}", ns.getSelfNodeId(), phase, seq, e.toString());
+            lastFailureReason.set("participant_prepare_failed");
             return false;
         } finally {
             // Release on failure, or after COMMIT/ABORT phases complete.
@@ -161,6 +168,10 @@ public class Participant2pcService {
                 } catch (Exception ignore) { }
             }
         }
+    }
+
+    public String getLastFailureReason() {
+        return lastFailureReason.getAndSet(null);
     }
 
     private List<String> shardPeers(com.distributedsystems.paxos.service.ShardResolver.Shard shard) {

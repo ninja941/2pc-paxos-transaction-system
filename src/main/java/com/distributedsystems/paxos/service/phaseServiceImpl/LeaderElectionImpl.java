@@ -175,6 +175,7 @@ public class LeaderElectionImpl {
         boolean bl = leaderLive = (leader = this.nodeState.getLeaderId()) != null && live.contains(leader);
         if (!leaderLive && !this.selfInactiveForSet()) {
             log.info("[{}] Membership changed; leader {} not live \u2192 starting election", (Object)self, (Object)leader);
+            this.nodeState.forceElectionTimerExpire();
             this.startElection();
         }
     }
@@ -422,7 +423,9 @@ public class LeaderElectionImpl {
                 return true;
             }
             log.warn("[{}] Duplicate client op detected but not committed yet (seq={}, phase={}, executed={}); rejecting re-proposal", new Object[]{this.nodeState.getSelfNodeId(), prev.getSequence(), prev.getPhase(), prev.getExecutedAt() != null});
-            this.setAbortReason(aborted ? "duplicate_abort" : "duplicate_inflight");
+            // If the prior attempt already aborted (e.g., participant lock), surface a meaningful abort.
+            // Otherwise, signal a retryable prepare failure so the client can retry.
+            this.setAbortReason(aborted ? "participant_cluster_record_locked" : "prepare_quorum_failed");
             return false;
         }
         boolean bl = crossShard = this.shardResolver.shardForAccount(sender) != this.shardResolver.shardForAccount(receiver);

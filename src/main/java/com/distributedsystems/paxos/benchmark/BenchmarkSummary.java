@@ -7,8 +7,6 @@ public class BenchmarkSummary {
     public long totalOps;
     public double throughputOpsPerSec;
     public double avgLatencyMs;
-    public double p95LatencyMs;
-    public double p99LatencyMs;
 
     public BenchmarkSummary() {}
 }

@@ -134,15 +134,13 @@ public class BenchmarkRunner {
         double throughput = duration == 0 ? 0 : (totalOps.get() * 1000.0 / duration);
         summary.throughputOpsPerSec = throughput;
         summary.avgLatencyMs = avg(latencies);
-        summary.p95LatencyMs = percentile(latencies, 95);
-        summary.p99LatencyMs = percentile(latencies, 99);
         log.info("""
                 === Benchmark Summary ===
                 Ops=%d Success=%d Fail=%d DurationMs=%d Throughput=%.2f ops/s
-                Avg=%.2fms P95=%.0fms P99=%.0fms
+                Avg=%.2fms
                 """.formatted(
                 totalOps.get(), success.get(), totalOps.get() - success.get(), duration, throughput,
-                summary.avgLatencyMs, summary.p95LatencyMs, summary.p99LatencyMs));
+                summary.avgLatencyMs));
         return summary;
     }
 
@@ -199,18 +197,6 @@ public class BenchmarkRunner {
         long sum = 0;
         for (Long v : vals) sum += v;
         return sum / (double) vals.size();
-    }
-
-    private long percentile(List<Long> vals, int pct) {
-        if (vals.isEmpty()) return 0;
-        List<Long> copy;
-        synchronized (vals) {
-            copy = new ArrayList<>(vals);
-        }
-        copy.sort(Long::compareTo);
-        int idx = (int) Math.ceil(copy.size() * (pct / 100.0)) - 1;
-        idx = Math.max(0, Math.min(idx, copy.size() - 1));
-        return copy.get(idx);
     }
 
     private static class Tx {

@@ -128,7 +128,6 @@ public class CSVScenarioConcurrentService {
                     log.info("[{}] === Completed SET {} ===", self, setIdx);
                     waitForEnter("SET " + fSetIdx + " completed.\nInspect DBs/logs now.\nPress ENTER to proceed to next set.");
                 } finally {
-                    // keep state intact for inspection until the next set's flush
                 }
             }
 

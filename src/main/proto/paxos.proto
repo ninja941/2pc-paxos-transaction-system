@@ -13,7 +13,6 @@ service PaxosService {
   rpc NewView   (NewViewRequest)  returns (NewViewReply);
   rpc Sync      (SyncRequest)     returns (SyncReply);
   rpc GetAcceptLog (AcceptLogRequest) returns (AcceptLogReply);
-  // 2PC control between coordinator and participant leaders
   rpc TwoPcPrepare (TwoPcRequest) returns (TwoPcReply);
   rpc TwoPcOutcome (TwoPcRequest) returns (TwoPcReply);
 
@@ -38,7 +37,6 @@ message Transfer {
   int64 amount = 3;
 }
 
-// Phase tag for 2PC over Paxos: P=prepare, C=commit, A=abort, NONE=for simple intra-shard.
 enum TxPhase {
   PHASE_PREPARE = 0;
   PHASE_COMMIT  = 1;
@@ -63,11 +61,10 @@ message AcceptEntry {
   Ballot ballot = 1;
   Sequence sequence = 2;
   ClientRequest request = 3;
-  // Optional 2PC metadata
   TxPhase phase = 4;
-  string shard = 5;            // owning shard id for this Paxos instance
-  string coordinatorShard = 6; // coordinator shard id for cross-shard tx
-  string participantShard = 7; // participant shard id for cross-shard tx
+  string shard = 5;
+  string coordinatorShard = 6;
+  string participantShard = 7;
 }
 
 
@@ -170,10 +167,9 @@ message AcceptLogReply {
   repeated AcceptEntry entries = 2;
 }
 
-// --------- Two-phase commit control (cross-shard) ---------
 message TwoPcRequest {
   string shard = 1;
-  string phase = 2; // PHASE_PREPARE / PHASE_COMMIT / PHASE_ABORT
+  string phase = 2;
   ClientRequest request = 3;
 }
 

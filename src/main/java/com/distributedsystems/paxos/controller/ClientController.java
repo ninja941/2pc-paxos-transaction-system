@@ -1,19 +1,3 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  com.distributedsystems.paxos.apiGateway.dto.ClientTransactionResponse
- *  com.fasterxml.jackson.databind.ObjectMapper
- *  org.slf4j.Logger
- *  org.slf4j.LoggerFactory
- *  org.springframework.context.annotation.Profile
- *  org.springframework.http.ResponseEntity
- *  org.springframework.web.bind.annotation.PostMapping
- *  org.springframework.web.bind.annotation.RequestBody
- *  org.springframework.web.bind.annotation.RequestMapping
- *  org.springframework.web.bind.annotation.RequestParam
- *  org.springframework.web.bind.annotation.RestController
- */
 package com.distributedsystems.paxos.controller;
 
 import com.distributedsystems.paxos.apiGateway.dto.BalanceRequest;
@@ -112,7 +96,6 @@ public class ClientController {
             }
             String reason = this.leader.getLast2pcAbortReason();
             if ("prepare_quorum_failed".equals(reason) || "prepare_timeout".equals(reason)) {
-                // Coordinator could not reach quorum in prepare; let client retry.
                 return ClientTransactionResponse.skip(this.ns.getLeaderId(), "prepare_no_quorum_skip");
             }
             if ("lock_busy".equals(reason)) {
@@ -120,7 +103,6 @@ public class ClientController {
                 return ClientTransactionResponse.skip(this.ns.getLeaderId(), "lock_busy");
             }
             String msg = reason == null || reason.isBlank() ? "proposal_failed" : reason;
-            // If participant prepare failed, surface abort immediately so client stops retrying.
             if ("participant_prepare_failed".equals(reason) || "participant_prepare_timeout".equals(reason)) {
                 return ClientTransactionResponse.fail(this.ns.getLeaderId(), msg);
             }

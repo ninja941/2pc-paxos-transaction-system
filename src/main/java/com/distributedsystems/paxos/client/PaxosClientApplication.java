@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication(
         scanBasePackages = {
-                // Client-only process: wire just the HTTP-facing helpers and client runners.
                 "com.distributedsystems.paxos.apiGateway",
                 "com.distributedsystems.paxos.client",
                 "com.distributedsystems.paxos.csvStimulatorService",
@@ -23,9 +22,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
                 HibernateJpaAutoConfiguration.class
         }
 )
-// Client process does not host DB/JPA; repositories disabled here.
-//@EnableJpaRepositories(basePackages = "com.distributedsystems.paxos.repository")
-//@EntityScan(basePackages = "com.distributedsystems.paxos.model")
+
 @Profile("client")
 public class PaxosClientApplication {
 

@@ -8,10 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
-/**
- * Exposes public client endpoints when running in the standalone client profile.
- * Forwards requests to the appropriate shard leader HTTP endpoint.
- */
+
 @RestController
 @RequestMapping("/api/client")
 @Profile("client")
@@ -19,7 +16,6 @@ public class ClientBenchmarkProxyController {
     private static final Logger log = LoggerFactory.getLogger(ClientBenchmarkProxyController.class);
     private final RestTemplate restTemplate = new RestTemplate();
 
-    /** DTO used by the benchmark runner. */
     public record BenchmarkTx(long fromAccount, long toAccount, long amount) {}
 
     @PostMapping("/submit")

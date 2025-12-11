@@ -207,7 +207,6 @@ public class AcceptPhaseServiceImpl {
             }
         }
         catch (Exception exception) {
-            // empty catch block
         }
         return out;
     }
@@ -238,8 +237,7 @@ public class AcceptPhaseServiceImpl {
             return true;
         }
         String shard = this.shardName(e);
-        // Clean up any stale locks that should have been released (e.g., after commits/aborts)
-        // to prevent stranded locks from blocking progress.
+
         this.lockManager.sweepLocks(shard, this.ns.getLastExecutedSeq());
         boolean locked = this.lockManager.tryLock(shard, seq, accounts = this.accountsFor(e));
         if (!locked) {

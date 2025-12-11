@@ -25,10 +25,7 @@ public class ClientCSVController {
         return runner.run(csvPath, clients);
     }
 
-    /**
-     * Client-side performance endpoint: reports throughput/latency measured
-     * from when the client issues a request to when it receives a reply.
-     */
+
     @GetMapping("/performance")
     public java.util.Map<String, Object> performance() {
         PerformanceTracker.Snapshot s = perf.snapshot();

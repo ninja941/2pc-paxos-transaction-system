@@ -25,7 +25,6 @@ public class PreparePhaseServiceImpl {
     private final TransactionBlockRepository transactionBlockRepository;
     private final ShardResolver shardResolver;
 
-    // Keep the follower timeout short so elections trigger promptly after a leader failure.
     @Value("${paxos.followers.timer.ms:800}")
     private long followerTimerMs;
 
@@ -49,7 +48,6 @@ public class PreparePhaseServiceImpl {
         }
 
         boolean timerExpired = nodeState.isFollowerTimerExpired(followerTimerMs);
-        // If our tracked leader is not live (e.g., CSV fail), allow immediate promise to kick off election.
         String curLeader = nodeState.getLeaderId();
         boolean leaderGone = (curLeader == null) || !nodeState.isNodeLive(curLeader);
         if (leaderGone) {

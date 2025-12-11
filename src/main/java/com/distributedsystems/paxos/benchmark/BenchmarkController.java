@@ -33,7 +33,6 @@ public class BenchmarkController {
             readOnlyPct = 100 - rw;
         }
 
-        // If caller provides totalOps, derive opsPerClient to match total
         if (totalOps > 0) {
             opsPerClient = (int)Math.ceil(totalOps / (double)numClients);
         }

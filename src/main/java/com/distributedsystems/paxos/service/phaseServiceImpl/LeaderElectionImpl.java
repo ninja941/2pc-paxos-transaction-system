@@ -200,9 +200,7 @@ public class LeaderElectionImpl {
         this.nodeState.resetLeaderTraffic();
         if (this.nodeState.getSelfNodeId().equals(canonical)) {
             this.nodeState.updateHighestBallot(Math.max(1L, this.nodeState.getHighestBallotSeen()));
-            log.info("[{}] Acting as default leader for shard {}", (Object)canonical, (Object)shard);
         } else {
-            log.info("[{}] Following default leader {} for shard {}", new Object[]{this.nodeState.getSelfNodeId(), canonical, shard});
         }
     }
 
@@ -244,7 +242,6 @@ public class LeaderElectionImpl {
         }
         String canonical = this.canonicalLeaderForSelfShard();
         if (canonical != null && this.nodeState.isNodeLive(canonical) && !canonical.equals(this.nodeState.getSelfNodeId())) {
-            log.debug("[{}] Election suppressed; canonical leader {} is live", (Object)this.nodeState.getSelfNodeId(), (Object)canonical);
             return;
         }
         long sincePrepare = System.currentTimeMillis() - this.nodeState.getLastPrepareSeenAtMillis();
@@ -266,7 +263,6 @@ public class LeaderElectionImpl {
                 ++promises;
             }
             catch (StatusRuntimeException reply) {
-                // empty catch block
             }
         }
         if (promises < this.liveQuorum()) {
@@ -284,7 +280,6 @@ public class LeaderElectionImpl {
                 allEntries.addAll(reply.getEntriesList());
             }
             catch (StatusRuntimeException reply) {
-                // empty catch block
             }
         }
         List<Paxos.AcceptEntry> merged = this.nodeState.mergeAcceptedLogs(allEntries);
@@ -328,14 +323,12 @@ public class LeaderElectionImpl {
                 ((PaxosServiceGrpc.PaxosServiceBlockingStub)this.stub(peer).withDeadlineAfter(this.acceptRpcTimeoutMillis, TimeUnit.MILLISECONDS)).newView(req);
             }
             catch (StatusRuntimeException statusRuntimeException) {
-                // empty catch block
             }
         }
     }
 
     public boolean proposeAndCommit(String clientId, long clientTsMillis, String from, String to, long amount) {
         if (this.nodeState.isForceFailedForSet() || !this.nodeState.isLeader() || this.selfInactiveForSet()) {
-            log.warn("[{}] reject proposeAndCommit leader={} forceFailed={} inactive={}", new Object[]{this.nodeState.getSelfNodeId(), this.nodeState.isLeader(), this.nodeState.isForceFailedForSet(), this.selfInactiveForSet()});
             this.setAbortReason("not_leader");
             return false;
         }
@@ -369,7 +362,6 @@ public class LeaderElectionImpl {
             QuorumResult qr = this.gatherAcceptQuorum(entry);
             if (!qr.quorumReached) {
                 log.warn("[{}] Quorum not reached for seq={} (acks={}/{}) \u2192 aborting to clear locks", new Object[]{this.nodeState.getSelfNodeId(), seq, qr.acks, this.nodeState.getLiveNodes().size()});
-                // Best-effort abort to release any locks that may have been taken locally or by peers.
                 Paxos.AcceptEntry abortEntry = Paxos.AcceptEntry.newBuilder(entry).setPhase(Paxos.TxPhase.PHASE_ABORT).build();
                 this.acceptLocalAndPeers(this.shardPeers(shard), abortEntry);
                 Paxos.CommitRequest abortReq = Paxos.CommitRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setEntry(abortEntry).build();
@@ -377,7 +369,6 @@ public class LeaderElectionImpl {
                     this.commitPhaseService.onCommit(abortReq);
                 }
                 catch (Exception exception) {
-                    // empty catch block
                 }
                 this.fanoutCommit(abortReq);
                 this.setAbortReason("no_quorum");
@@ -391,10 +382,8 @@ public class LeaderElectionImpl {
         }
         catch (Exception e) {
             if (isDuplicateConstraint(e)) {
-                log.info("[{}] local commit duplicate (client op or sequence) for seq={} -> treating as success", this.nodeState.getSelfNodeId(), seq);
                 return true;
             }
-            log.error("[{}] local commit failed for seq={}: {}", new Object[]{this.nodeState.getSelfNodeId(), seq, e.toString()});
             this.setAbortReason("commit_failed");
             return false;
         }
@@ -419,12 +408,9 @@ public class LeaderElectionImpl {
             TransactionBlock prev = existing.get();
             boolean aborted = prev.getPhase() != null && prev.getPhase().equalsIgnoreCase(Paxos.TxPhase.PHASE_ABORT.name());
             if (prev.getExecutedAt() != null && !aborted) {
-                log.info("[{}] Duplicate client op detected clientId={} ts={} -> reusing existing seq={}", new Object[]{this.nodeState.getSelfNodeId(), resolvedClientId, resolvedClientTs, prev.getSequence()});
                 return true;
             }
-            log.warn("[{}] Duplicate client op detected but not committed yet (seq={}, phase={}, executed={}); rejecting re-proposal", new Object[]{this.nodeState.getSelfNodeId(), prev.getSequence(), prev.getPhase(), prev.getExecutedAt() != null});
-            // If the prior attempt already aborted (e.g., participant lock), surface a meaningful abort.
-            // Otherwise, signal a retryable prepare failure so the client can retry.
+
             this.setAbortReason(aborted ? "participant_cluster_record_locked" : "prepare_quorum_failed");
             return false;
         }
@@ -533,7 +519,6 @@ public class LeaderElectionImpl {
                 }
             }
             catch (StatusRuntimeException r) {
-                // empty catch block
             }
             if (acks >= majority || acks + (remaining = peers.size() - i - 1) < majority) break;
             ++i;
@@ -552,7 +537,6 @@ public class LeaderElectionImpl {
                 ((PaxosServiceGrpc.PaxosServiceBlockingStub)this.stub(peer).withDeadlineAfter(this.acceptRpcTimeoutMillis, TimeUnit.MILLISECONDS)).commit(req);
             }
             catch (StatusRuntimeException statusRuntimeException) {
-                // empty catch block
             }
         }
     }
@@ -579,7 +563,6 @@ public class LeaderElectionImpl {
             }
         }
         catch (Exception exception) {
-            // empty catch block
         }
         this.fanoutCommitToPeers(coordPeers, cReqCoord, true);
         this.fanoutCommitToPeers(partPeers, cReqPart, false);
@@ -617,7 +600,6 @@ public class LeaderElectionImpl {
                 ((PaxosServiceGrpc.PaxosServiceBlockingStub)this.stub(peer).withDeadlineAfter(this.acceptRpcTimeoutMillis, TimeUnit.MILLISECONDS)).heartbeat(Paxos.HeartbeatRequest.newBuilder().setFrom(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).setBallot(Paxos.Ballot.newBuilder().setNumber(this.nodeState.getHighestBallotSeen()).setProposer(Paxos.NodeId.newBuilder().setId(this.nodeState.getSelfNodeId())).build()).setLastCommitted(this.nodeState.getLastCommittedSeq()).build());
             }
             catch (StatusRuntimeException statusRuntimeException) {
-                // empty catch block
             }
         }
     }

@@ -63,7 +63,7 @@ paxos:
   initialAccounts: 1-9000
   prepareThrottleMillis: 600
   benchmark:
-    reset-balance: 100
+    reset-balance: 10
   accept:
     rpcTimeoutMillis: 1000
     maxAttempts: 4

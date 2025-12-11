@@ -45,7 +45,6 @@ public class NodeState {
     private volatile List<String> fullMembership = new ArrayList<>();
     private volatile List<String> liveNodes = new ArrayList<>();
     private volatile boolean csvLiveOverrideActive = false;
-    // True if this node has been FAILED for the current CSV set.
     private volatile boolean csvFailedForSet = false;
 
     private volatile String selfNodeId;
@@ -81,7 +80,6 @@ public class NodeState {
     private long startupGraceMs;
     private volatile long startupGraceUntilMillis;
 
-    // Ensures we auto-flush/seed only once after startup (per process).
     private final AtomicBoolean startupFlushed = new AtomicBoolean(false);
 
     @Autowired
@@ -142,9 +140,7 @@ public class NodeState {
         maybeAutoFlushIfNeeded();
     }
 
-    /**
-     * On process start, automatically flush/seed the local shard once membership and self id are known.
-     */
+
     private void maybeAutoFlushIfNeeded() {
         if (startupFlushed.get()) return;
         if (selfNodeId == null || fullMembership == null || fullMembership.isEmpty()) return;
@@ -205,12 +201,9 @@ public class NodeState {
         this.liveNodes = live;
         this.csvLiveOverrideActive = true;
 
-        // If the removed node was the current leader, force a new election by clearing leaderId
-        // so the shard will issue a NEW-VIEW. This keeps view-change history accurate when
-        // failures are injected via CSV commands.
+
         if (Objects.equals(norm, this.leaderId)) {
             clearLeader();
-            // Force followers to trigger election immediately.
             forceElectionTimerExpire();
         }
 
@@ -602,12 +595,7 @@ public class NodeState {
 
     public boolean areTimersPaused() { return timersPaused.get(); }
 
-    /**
-     * True if this node must behave as failed for the current CSV set.
-     * Used by RPC handlers to drop messages.
-     */
     public boolean isUnavailableForSet() {
-        // Unavailable if explicitly failed for the set or not live for the set.
         if (csvFailedForSet) return true;
         return !isSelfLive();
     }
@@ -928,7 +916,6 @@ public class NodeState {
 
     private List<String> shardOnlyWithSelf(List<String> nodes) {
         List<String> filtered = shardOnly(nodes);
-        // Respect the CSV/liveset as-is; do NOT auto-add self when excluded.
         return new ArrayList<>(filtered);
     }
 

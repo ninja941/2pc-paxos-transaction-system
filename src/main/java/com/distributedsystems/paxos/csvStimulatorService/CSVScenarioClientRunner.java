@@ -74,11 +74,6 @@ public class CSVScenarioClientRunner {
         this.startStopListener();
     }
 
-    /*
-     * Enabled aggressive block sorting
-     * Enabled unnecessary exception pruning
-     * Enabled aggressive exception aggregation
-     */
     public String run(String csvPath, int numClients) {
         String self = "csv-client";
         log.info("[{}] Running CSV scenario from {} with {} clients", new Object[]{"csv-client", csvPath, numClients});

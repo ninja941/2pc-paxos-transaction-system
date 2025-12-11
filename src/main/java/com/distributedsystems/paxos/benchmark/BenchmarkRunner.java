@@ -32,13 +32,11 @@ public class BenchmarkRunner {
                                 int readOnlyPct,
                                 int crossShardPct,
                                 double skew) {
-        // Use full keyspace up to 9000 to hit all shards
         int maxAccounts = Math.min(9000, Math.max(numAccounts, 1));
         double ro = Math.max(0, readOnlyPct) / 100.0;
         double cs = Math.max(0, crossShardPct) / 100.0;
         double sk = Math.max(0, skew);
 
-        // Reset balances immediately on arrival
         int initThreads = Math.min(maxAccounts, 16);
         ExecutorService initExec = new java.util.concurrent.ThreadPoolExecutor(
                 Math.max(initThreads, 16),
@@ -57,7 +55,6 @@ public class BenchmarkRunner {
         System.out.println("Press ENTER to start benchmark...");
         new Scanner(System.in).nextLine();
 
-        // Execute benchmark using PUBLIC CLIENT API (8090)
         String clientUrl = "http://localhost:8090/api/client/submit";
         ExecutorService exec = new java.util.concurrent.ThreadPoolExecutor(
                 Math.max(numClients, 32),
@@ -149,7 +146,6 @@ public class BenchmarkRunner {
         return summary;
     }
 
-    // backward compatibility for callers not providing overrides
     public BenchmarkSummary run(int numClients, int opsPerClient, int numAccounts) {
         return run(numClients, opsPerClient, numAccounts, 0, 0, 0);
     }

@@ -15,10 +15,6 @@ public class CustomerAccountService {
         this.accountRepository = accountRepository;
     }
 
-    /**
-     * Reset all account balances to the provided value without deleting rows.
-     * Used only by benchmark flow to ensure a clean starting state.
-     */
     @Transactional
     public void resetAllAccountsForBenchmark(int balance) {
         accountRepository.resetAllBalances(balance);

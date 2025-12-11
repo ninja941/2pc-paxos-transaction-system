@@ -51,14 +51,12 @@ public class Participant2pcService {
         this.lockManager = lockManager;
     }
 
-    /** Participant PREPARE from coordinator: runs local Paxos with phase=PREPARE on this shard. */
     public boolean onPrepareFromCoordinator(Paxos.ClientRequest cr, String shardName) {
         log.debug("[{}] participant PREPARE enter shard={} clientId={} ts={}", ns.getSelfNodeId(), shardName,
                 cr.getClientId(), cr.getTimestamp());
         return acceptAndCommitAcrossShard(cr, shardName, TxPhase.PHASE_PREPARE);
     }
 
-    /** Participant COMMIT/ABORT from coordinator: runs local Paxos with phase=C/A on this shard. */
     public boolean onOutcomeFromCoordinator(Paxos.ClientRequest cr, String shardName, TxPhase outcome) {
         log.debug("[{}] participant OUTCOME={} enter shard={} clientId={} ts={}", ns.getSelfNodeId(), outcome, shardName,
                 cr.getClientId(), cr.getTimestamp());
@@ -89,7 +87,6 @@ public class Participant2pcService {
         boolean locked = false;
         boolean success = false;
         lastFailureReason.set(null);
-        // Only lock on PREPARE; COMMIT/ABORT reuse existing lock/WAL.
         if (phase == TxPhase.PHASE_PREPARE) {
             try {
                 if (cr.hasValue() && cr.getValue().hasTransfer()) {
@@ -139,12 +136,10 @@ public class Participant2pcService {
                 return false;
             }
 
-        // commit apply locally
         commitSvc.onCommit(CommitRequest.newBuilder()
                 .setFrom(Paxos.NodeId.newBuilder().setId(ns.getSelfNodeId()))
                 .setEntry(entry)
                 .build());
-            // fanout commit to peers
             for (String peer : peers) {
                 if (peer.equals(ns.getSelfNodeId())) continue;
                 try { callCommit(peer, entry); } catch (Exception ignored) {}
@@ -161,7 +156,6 @@ public class Participant2pcService {
             lastFailureReason.set("participant_prepare_failed");
             return false;
         } finally {
-            // Release on failure, or after COMMIT/ABORT phases complete.
             if ((phase != TxPhase.PHASE_PREPARE || !success) && locked) {
                 try {
                     lockManager.release(shardName, seq);
@@ -175,7 +169,6 @@ public class Participant2pcService {
     }
 
     private List<String> shardPeers(com.distributedsystems.paxos.service.ShardResolver.Shard shard) {
-        // Quorum MUST be based on full configured membership, not live set.
         return new java.util.ArrayList<>(shardResolver.defaultPeersFor(shard));
     }
 

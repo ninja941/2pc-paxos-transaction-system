@@ -7,10 +7,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Tracks simple throughput/latency metrics from the client side.
- * Metrics are reset on /admin/flush.
- */
 @Component
 public class PerformanceTracker {
     private final AtomicLong firstReplyMillis = new AtomicLong(0);

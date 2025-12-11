@@ -7,9 +7,6 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Random;
 
-/**
- * Executes a SmallBank-like workload mix for a single client.
- */
 public class BenchmarkClientWorker implements Runnable {
     private final int numAccounts;
     private final int ops;
@@ -93,12 +90,12 @@ public class BenchmarkClientWorker implements Runnable {
 
     private int pickAccount(int numAccounts, double skew) {
         if (skew <= 0) {
-            return rnd.nextInt(numAccounts) + 1; // uniform
+            return rnd.nextInt(numAccounts) + 1;
         }
         int hotspotSize = Math.max(1, (int) (numAccounts * 0.10));
         double r = rnd.nextDouble();
         if (r < skew) {
-            return rnd.nextInt(hotspotSize) + 1; // hotspot
+            return rnd.nextInt(hotspotSize) + 1;
         }
         return rnd.nextInt(numAccounts) + 1;
     }

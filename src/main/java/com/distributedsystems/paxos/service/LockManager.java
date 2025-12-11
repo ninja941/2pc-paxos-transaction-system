@@ -5,17 +5,12 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Simple in-memory lock manager keyed by account id. Intended to guard local
- * mutate paths; not a distributed lock. Locks are tracked per sequence so we
- * can release when commit/abort arrives.
- */
+
 @Component
 public class LockManager {
 
-    // shard -> (accountId -> seq)
     private final Map<String, Map<String, Long>> accountLocksByShard = new ConcurrentHashMap<>();
-    // shard -> (seq -> account ids)
+
     private final Map<String, Map<Long, Set<String>>> heldByShardSeq = new ConcurrentHashMap<>();
 
     public synchronized boolean tryLock(String shard, long seq, Set<String> accounts) {
@@ -79,10 +74,6 @@ public class LockManager {
         return accountLocks != null && accountLocks.containsKey(accountId);
     }
 
-    /**
-     * Best-effort cleanup for orphaned locks: drop any locks on this shard held by
-     * sequences that are already executed/committed (seq <= executedThreshold).
-     */
     public synchronized void sweepLocks(String shard, long executedThreshold) {
         if (shard == null) return;
         Map<String, Long> accountLocks = accountLocksByShard.get(shard);
@@ -90,7 +81,6 @@ public class LockManager {
         if (accountLocks == null || bySeq == null) {
             return;
         }
-        // Remove lock state for any seq that is at/below the executed watermark.
         List<Long> staleSeqs = new ArrayList<>();
         for (Map.Entry<Long, Set<String>> e : bySeq.entrySet()) {
             if (e.getKey() <= executedThreshold) {

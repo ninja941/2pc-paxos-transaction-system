@@ -16,10 +16,6 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Simple benchmark runner that issues a configurable mix of balance (read-only)
- * and transfer (read-write) operations with optional skewed key access.
- */
 @Service
 @org.springframework.context.annotation.Profile("!client")
 public class BenchmarkService {

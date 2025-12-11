@@ -29,7 +29,6 @@ public class AggregationController {
     @GetMapping("/api/printBalanceAll/{id}")
     public String printBalanceAll(@PathVariable("id") Long id) {
         var shard = shardResolver.shardForAccount(String.valueOf(id));
-        // Use live nodes for that shard plus the shard's default peers, de-duped, so we always include all shard members.
         java.util.LinkedHashSet<String> eligible = new java.util.LinkedHashSet<>();
         nodeState.getLiveNodes().stream()
                 .filter(n -> shardResolver.shardForNode(n) == shard)
@@ -101,13 +100,11 @@ public class AggregationController {
 
     @GetMapping("/api/printDBSummary")
     public List<String> printDbSummary() {
-        // Fixed node order n1..n9
         List<String> allNodes = List.of(
                 "localhost:9091","localhost:9092","localhost:9093",
                 "localhost:9094","localhost:9095","localhost:9096",
                 "localhost:9097","localhost:9098","localhost:9099");
 
-        // Determine which ids to display based on changes seen anywhere.
         Map<Long, Map<String,Object>> byId = new TreeMap<>();
         java.util.Set<Long> ids = new java.util.TreeSet<>();
 
@@ -128,7 +125,6 @@ public class AggregationController {
             }
         }
 
-        // Fetch canonical balances from customer_account per node for the collected ids.
         for (Long id : ids) {
             Map<String,Object> perNode = byId.computeIfAbsent(id, k -> new HashMap<>());
             for (String node : allNodes) {
@@ -162,7 +158,6 @@ public class AggregationController {
             if (balObj == null) return null;
             return Long.parseLong(String.valueOf(balObj));
         } catch (Exception e) {
-//            log.warn("printDBSummary balance fetch failed for {} id {}: {}", node, id, e.toString());
             return null;
         }
     }

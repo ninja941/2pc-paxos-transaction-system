@@ -28,7 +28,6 @@ public class NewViewPhaseServiceImpl {
 
 
     public NewViewReply onNewView(NewViewRequest req) {
-        // Always log the NEW-VIEW for observability, even if we later reject due to being unavailable.
         var incomingEntries = (req.getEntriesCount() > 0)
                 ? req.getEntriesList()
                 : req.getMergedLog().getEntriesList();

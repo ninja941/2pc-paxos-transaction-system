@@ -55,7 +55,6 @@ public class ClientRouter {
     public ClientTransactionResponse submitWithRetry(String from, String to, long amount, String clientId, long clientTsMillis, int maxRetries) {
         ClientTransactionRequest req = new ClientTransactionRequest(from, to, amount);
         req.setClientId(clientId);
-        // ensure unique timestamp per logical transaction (nanotime to avoid cross-thread collisions)
         long txTs = clientTsMillis > 0 ? clientTsMillis : System.nanoTime();
         req.setClientTsMillis(txTs);
         ShardResolver.Shard shard = this.shardForAccountFallback(from);
@@ -79,7 +78,7 @@ public class ClientRouter {
             if (broadcast) {
                 response = this.broadcastToShard(shardCandidates, req);
                 if (response == null) {
-                    timedOut = true; // broadcast yielded no replies
+                    timedOut = true;
                 }
             } else if (leader != null) {
                 try {
@@ -124,7 +123,6 @@ public class ClientRouter {
                 return ClientTransactionResponse.fail(leader, "participant_cluster_record_locked");
             }
             if (lockBusy || skip) {
-                // Coordinator lock path: retry with backoff.
                 log.info("[client] attempt {} for {} received {} – retrying", attempt, txLabel(req), lockBusy ? "LOCK_BUSY" : "SKIP");
                 long jitter = ThreadLocalRandom.current().nextLong(Math.max(1L, backoff));
                 ClientRouter.sleep(backoff + jitter);
